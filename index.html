@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All in 1 Products</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#eef2f7}
+header{background:#111;color:#fff;padding:15px;text-align:center}
+.container{padding:20px}
+.products{display:grid;flex-direction: column;repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.card{background:#fff;padding:10px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+img{
+    width: 50%;
+    height: 500px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+button{padding:6px 8px;margin:3px;border:none;border-radius:6px;cursor:pointer}
+.cart-btn{background:green;color:#fff}
+.remove-btn{background:red;color:#fff}
+.cart{position:fixed;right:0;top:0;width:320px;height:100%;background:#fff;padding:10px;overflow:auto}
+input,textarea{width:100%;margin:5px 0;padding:6px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<header><h2>All in 1 Products</h2></header>
+
+<div class="container">
+  <div id="productList" class="products"></div>
+</div>
+
+<!-- Admin Hidden by default -->
+<div id="adminPanel" class="hidden">
+  <h3>Admin Login</h3>
+  <input id="adminPass" placeholder="Enter Password">
+  <button onclick="login()">Login</button>
+
+  <div id="adminArea" class="hidden">
+    <h4>Add Product</h4>
+    <input id="pname" placeholder="Name">
+    <input id="pprice" type="number" placeholder="Price">
+    <input id="pimg" placeholder="Image URL">
+    <button onclick="addProduct()">Add</button>
+  </div>
+</div>
+
+<div class="cart">
+  <h3>Cart</h3>
+  <div id="cartItems"></div>
+  <p>Total: Rs. <span id="total">0</span></p>
+
+  <h4>Customer Details</h4>
+  <input id="custName" placeholder="Name">
+  <textarea id="custAddress" placeholder="Address"></textarea>
+  <input id="custPhone" placeholder="Phone">
+
+  <button onclick="checkout()">WhatsApp Order</button>
+
+  <h4>Order History</h4>
+  <div id="history"></div>
+</div>
+
+<script>
+const delivery = 250;
+const ADMIN_PASSWORD = "1234";
+
+let products = JSON.parse(localStorage.getItem('products')) || [
+  {
+    name: "Picanto Dashboard Cover",
+    price: 2000,
+    img: "https://cdn.pixabay.com/photo/2017/07/17/12/49/rice-mat-2510565_1280.jpg"
+  },
+  {
+    name: "250 GB USB 3.0 High Speed",
+    price: 1500,
+    img: "https://cdn.pixabay.com/photo/2014/04/02/10/15/usb-306798_1280.png"
+  },
+  {
+    name: "3 in 1 Mobile Charger",
+    price: 700,
+    img: "https://cdn.pixabay.com/photo/2017/01/20/00/30/technology-1997181_1280.jpg"
+  },
+  {
+    name: "Mobile Arm Bag for Runners",
+    price: 800,
+    img: "https://cdn.pixabay.com/photo/2016/11/29/12/54/bag-1868238_1280.jpg"
+  },
+  {
+    name: "Type C Connector",
+    price: 700,
+    img: "https://cdn.pixabay.com/photo/2016/11/29/03/53/connector-1866732_1280.jpg"
+  }
+];
+
+let cart = JSON.parse(localStorage.getItem('cart')) || [];
+let orders = JSON.parse(localStorage.getItem('orders')) || [];
+
+function save() {
+  localStorage.setItem('products', JSON.stringify(products));
+  localStorage.setItem('cart', JSON.stringify(cart));
+  localStorage.setItem('orders', JSON.stringify(orders));
+}
+
+function renderProducts() {
+  let html = '';
+  products.forEach((p, i) => {
+    html += `
+      <div class="card">
+        <img src="${p.img}" alt="${p.name}">
+        <h4>${p.name}</h4>
+        <p>Rs.${p.price}</p>
+        <button class="cart-btn" onclick="addToCart(${i})">Add to Cart</button>
+      </div>
+    `;
+  });
+  document.getElementById('productList').innerHTML = html;
+}
+
+function addToCart(i) {
+  let item = cart.find(c => c.name === products[i].name);
+  if (item) item.qty++;
+  else cart.push({...products[i], qty:1});
+  save();
+  renderCart();
+}
+
+function renderCart() {
+  let total = 0;
+  let html = '';
+  cart.forEach((item, index) => {
+    total += item.price * item.qty;
+    html += `
+      ${item.name} x${item.qty} (Rs.${item.price}) 
+      <button onclick="changeQty(${index}, -1)">-</button>
+      <button onclick="changeQty(${index}, 1)">+</button>
+      <button class="remove-btn" onclick="removeItem(${index})">Remove</button><br>
+    `;
+  });
+  document.getElementById('cartItems').innerHTML = html;
+  document.getElementById('total').innerText = total + (cart.length ? delivery : 0);
+}
+
+function changeQty(i, delta) {
+  cart[i].qty += delta;
+  if (cart[i].qty <= 0) cart.splice(i, 1);
+  save();
+  renderCart();
+}
+
+function removeItem(i) {
+  cart.splice(i, 1);
+  save();
+  renderCart();
+}
+
+function login() {
+  if (document.getElementById('adminPass').value === ADMIN_PASSWORD) {
+    document.getElementById('adminArea').classList.remove('hidden');
+  } else alert("Wrong Password");
+}
+
+function addProduct() {
+  let name = document.getElementById('pname').value;
+  let price = parseInt(document.getElementById('pprice').value);
+  let img = document.getElementById('pimg').value;
+  products.push({name, price, img});
+  save();
+  renderProducts();
+}
+
+function checkout() {
+  let id = 'ORD' + Date.now();
+  let name = document.getElementById('custName').value;
+  let addr = document.getElementById('custAddress').value;
+  let phone = document.getElementById('custPhone').value;
+
+  let message = `Order ${id}%0A`;
+  let total = 0;
+  cart.forEach(c => {
+    message += `${c.name} x${c.qty} (Rs.${c.price})%0A`;
+    total += c.price * c.qty;
+  });
+  total += delivery;
+
+  message += `%0ATotal: Rs.${total}%0AName: ${name}%0AAddress: ${addr}%0APhone: ${phone}`;
+
+  orders.push({id, cart, total, name});
+  save();
+  renderHistory();
+
+  window.open(`https://wa.me/923054754367?text=${message}`);
+}
+
+function renderHistory() {
+  let html = '';
+  orders.forEach(o => {
+    html += `Order ${o.id} - Rs.${o.total}<br>`;
+  });
+  document.getElementById('history').innerHTML = html;
+}
+
+renderProducts();
+renderCart();
+renderHistory();
+</script>
+
+</body>
+</html>
